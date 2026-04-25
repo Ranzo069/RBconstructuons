@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RB Constructions Admin</title>
+
+<style>
+body { font-family: Arial; margin:0; background:#f4f6f9; }
+header { background:#111; color:#fff; padding:15px; text-align:center; }
+.container { padding:20px; }
+.card { background:#fff; padding:15px; margin-bottom:20px; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,0.1);} 
+input, select, textarea { width:100%; padding:10px; margin:6px 0; border-radius:6px; border:1px solid #ccc; }
+button { padding:10px; background:#111; color:#fff; border:none; border-radius:6px; cursor:pointer; }
+table { width:100%; border-collapse: collapse; }
+th, td { padding:10px; border-bottom:1px solid #ddd; text-align:left; }
+.dashboard { display:flex; gap:15px; flex-wrap:wrap; }
+.box { flex:1; min-width:150px; background:#222; color:#fff; padding:15px; border-radius:10px; }
+a { color:blue; }
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>RB Constructions Admin Panel</h2>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Dashboard</h3>
+<div class="dashboard">
+<div class="box">Today: ₹<span id="todayTotal">0</span></div>
+<div class="box">Month: ₹<span id="monthTotal">0</span></div>
+<div class="box">Entries: <span id="totalEntries">0</span></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Add Expense</h3>
+<input type="date" id="date">
+<input type="text" id="site" placeholder="Site Name">
+
+<select id="category">
+<option>Material</option>
+<option>Labour</option>
+<option>Royalty</option>
+<option>Diesel/Petrol</option>
+<option>Travel</option>
+<option>Food</option>
+<option>Machinery</option>
+<option>Miscellaneous</option>
+</select>
+
+<input type="number" id="amount" placeholder="Amount">
+<input type="text" id="paidBy" placeholder="Paid By">
+<textarea id="notes" placeholder="Notes"></textarea>
+
+<input type="text" id="billLink" placeholder="Google Drive Bill Link">
+
+<button onclick="addExpense()">Add Expense</button>
+</div>
+
+<div class="card">
+<h3>Expenses</h3>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Site</th>
+<th>Category</th>
+<th>Amount</th>
+<th>Paid By</th>
+<th>Bill</th>
+</tr>
+</thead>
+<tbody id="expenseTable"></tbody>
+</table>
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBwxD66Hg-tCw2WDKtRs2amHAHPf_tVKmA",
+  authDomain: "rbconstructions-b887a.firebaseapp.com",
+  projectId: "rbconstructions-b887a",
+  storageBucket: "rbconstructions-b887a.firebasestorage.app",
+  messagingSenderId: "1094696697959",
+  appId: "1:1094696697959:web:5061ab141875ed712094c2"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.addExpense = async function() {
+
+  const expense = {
+    date: document.getElementById('date').value,
+    site: document.getElementById('site').value,
+    category: document.getElementById('category').value,
+    amount: Number(document.getElementById('amount').value),
+    paidBy: document.getElementById('paidBy').value,
+    notes: document.getElementById('notes').value,
+    billLink: document.getElementById('billLink').value
+  };
+
+  if(!expense.date || !expense.site || !expense.amount){
+    alert("Fill required fields");
+    return;
+  }
+
+  await addDoc(collection(db, 'expenses'), expense);
+  loadExpenses();
+};
+
+async function loadExpenses(){
+  const snapshot = await getDocs(collection(db, 'expenses'));
+  const table = document.getElementById('expenseTable');
+  table.innerHTML = '';
+
+  let today = new Date().toISOString().split('T')[0];
+  let month = today.slice(0,7);
+  let todayTotal = 0;
+  let monthTotal = 0;
+
+  snapshot.forEach(doc => {
+    const exp = doc.data();
+
+    if(exp.date === today) todayTotal += exp.amount || 0;
+    if(exp.date && exp.date.startsWith(month)) monthTotal += exp.amount || 0;
+
+    const bill = exp.billLink ? `<a href="${exp.billLink}" target="_blank">Open</a>` : '';
+
+    const row = `<tr>
+      <td>${exp.date || ''}</td>
+      <td>${exp.site || ''}</td>
+      <td>${exp.category || ''}</td>
+      <td>₹${exp.amount || 0}</td>
+      <td>${exp.paidBy || ''}</td>
+      <td>${bill}</td>
+    </tr>`;
+
+    table.innerHTML += row;
+  });
+
+  document.getElementById('todayTotal').innerText = todayTotal;
+  document.getElementById('monthTotal').innerText = monthTotal;
+  document.getElementById('totalEntries').innerText = snapshot.size;
+}
+
+loadExpenses();
+
+</script>
+
+</body>
+</html>
